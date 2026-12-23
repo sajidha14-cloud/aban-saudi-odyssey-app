@@ -1,0 +1,5 @@
+<application
+    android:label="Aban's Saudi Odyssey"
+    android:name="${applicationName}"
+    android:icon="@mipmap/ic_launcher"
+    android:usesCleartextTraffic="true">
