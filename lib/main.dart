@@ -70,6 +70,15 @@ void main() {
   runApp(const AbansSaudiOdysseyApp());
 }
 
+Widget _centeredSection(Widget child, {double maxWidth = 1040}) {
+  return Center(
+    child: ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: maxWidth),
+      child: child,
+    ),
+  );
+}
+
 class AbansSaudiOdysseyApp extends StatelessWidget {
   const AbansSaudiOdysseyApp({super.key});
 
@@ -88,12 +97,13 @@ class AbansSaudiOdysseyApp extends StatelessWidget {
         useMaterial3: true,
       ),
       builder: (context, child) {
-        final clampedScaler = MediaQuery.textScalerOf(context).clamp(
+        final media = MediaQuery.of(context);
+        final clampedScaler = media.textScaler.clamp(
           minScaleFactor: 0.9,
-          maxScaleFactor: 1.15,
+          maxScaleFactor: 1.2,
         );
         return MediaQuery(
-          data: MediaQuery.of(context).copyWith(textScaler: clampedScaler),
+          data: media.copyWith(textScaler: clampedScaler),
           child: child ?? const SizedBox.shrink(),
         );
       },
@@ -420,6 +430,9 @@ class _OdysseyMainShellState extends State<OdysseyMainShell> {
 
   @override
   Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    final useRail = width >= 840;
+
     final pages = [
       HomeTab(
         onOpenPackages: () => setState(() => _tab = 2),
@@ -440,46 +453,73 @@ class _OdysseyMainShellState extends State<OdysseyMainShell> {
       ),
     ];
 
+    final mainBody = Stack(
+      children: [
+        pages[_tab],
+        if (_offline && !_playingOfflineGame)
+          NoNetworkOverlay(
+            onRetry: () => _setOffline(false),
+            onPlayGame: () => setState(() => _playingOfflineGame = true),
+          ),
+        if (_playingOfflineGame)
+          OfflineSaudiRunnerGame(
+            onExit: () => setState(() => _playingOfflineGame = false),
+          ),
+      ],
+    );
+
     return Scaffold(
       appBar: AppBar(
         backgroundColor: Colors.white,
         foregroundColor: kDark,
         elevation: 2,
-        title: const Text(
-          "Aban's Saudi Odyssey - Travel and Tourism",
+        title: Text(
+          width < 420
+              ? "Aban's Saudi Odyssey"
+              : "Aban's Saudi Odyssey - Travel and Tourism",
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
         ),
         actions: [
           Container(
-            margin: const EdgeInsets.only(right: 8),
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            margin: const EdgeInsets.only(right: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
             decoration: BoxDecoration(
               color: Colors.green,
               borderRadius: BorderRadius.circular(4),
             ),
             child: Text(
               _ksaTimeLabel,
-              style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w500),
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 10,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ),
         ],
       ),
-      body: Stack(
-        children: [
-          pages[_tab],
-          if (_offline && !_playingOfflineGame)
-            NoNetworkOverlay(
-              onRetry: () => _setOffline(false),
-              onPlayGame: () => setState(() => _playingOfflineGame = true),
-            ),
-          if (_playingOfflineGame)
-            OfflineSaudiRunnerGame(
-              onExit: () => setState(() => _playingOfflineGame = false),
-            ),
-        ],
-      ),
+      body: useRail
+          ? Row(
+              children: [
+                NavigationRail(
+                  selectedIndex: _tab,
+                  onDestinationSelected: (i) => setState(() => _tab = i),
+                  labelType: NavigationRailLabelType.all,
+                  destinations: const [
+                    NavigationRailDestination(icon: Icon(Icons.home), label: Text('Home')),
+                    NavigationRailDestination(icon: Icon(Icons.info_outline), label: Text('About')),
+                    NavigationRailDestination(icon: Icon(Icons.card_travel), label: Text('Package')),
+                    NavigationRailDestination(icon: Icon(Icons.luggage), label: Text('Book')),
+                    NavigationRailDestination(icon: Icon(Icons.help_outline), label: Text('Ask')),
+                  ],
+                ),
+                const VerticalDivider(width: 1),
+                Expanded(child: mainBody),
+              ],
+            )
+          : mainBody,
       floatingActionButton: (_offline || _playingOfflineGame)
           ? null
           : FloatingActionButton.extended(
@@ -489,17 +529,19 @@ class _OdysseyMainShellState extends State<OdysseyMainShell> {
               icon: const Icon(Icons.smart_toy),
               label: const Text('Ask Saudi AI'),
             ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.info_outline), label: 'About'),
-          NavigationDestination(icon: Icon(Icons.card_travel), label: 'Package'),
-          NavigationDestination(icon: Icon(Icons.luggage), label: 'Book'),
-          NavigationDestination(icon: Icon(Icons.help_outline), label: 'Ask'),
-        ],
-      ),
+      bottomNavigationBar: useRail
+          ? null
+          : NavigationBar(
+              selectedIndex: _tab,
+              onDestinationSelected: (i) => setState(() => _tab = i),
+              destinations: const [
+                NavigationDestination(icon: Icon(Icons.home), label: 'Home'),
+                NavigationDestination(icon: Icon(Icons.info_outline), label: Text('About')),
+                NavigationDestination(icon: Icon(Icons.card_travel), label: Text('Package')),
+                NavigationDestination(icon: Icon(Icons.luggage), label: Text('Book')),
+                NavigationDestination(icon: Icon(Icons.help_outline), label: Text('Ask')),
+              ],
+            ),
     );
   }
 }
@@ -522,58 +564,61 @@ class NoNetworkOverlay extends StatelessWidget {
       padding: const EdgeInsets.all(24),
       child: Center(
         child: SingleChildScrollView(
-          child: Container(
-            color: Colors.white,
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const KsaImg(
-                  file: 'no_network.gif',
-                  width: 130,
-                  height: 130,
-                  fit: BoxFit.cover,
-                  fallbackIcon: Icons.wifi_off,
-                ),
-                const SizedBox(height: 14),
-                const Text(
-                  'NO NETWORK',
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: kPurple),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Please check your internet connection and try again.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: kMutedText),
-                ),
-                const SizedBox(height: 18),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  alignment: WrapAlignment.center,
-                  children: [
-                    ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: kPurple,
-                        foregroundColor: Colors.white,
-                        shape: const RoundedRectangleBorder(),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Container(
+              color: Colors.white,
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const KsaImg(
+                    file: 'no_network.gif',
+                    width: 130,
+                    height: 130,
+                    fit: BoxFit.cover,
+                    fallbackIcon: Icons.wifi_off,
+                  ),
+                  const SizedBox(height: 14),
+                  const Text(
+                    'NO NETWORK',
+                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: kPurple),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Please check your internet connection and try again.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: kMutedText),
+                  ),
+                  const SizedBox(height: 18),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    alignment: WrapAlignment.center,
+                    children: [
+                      ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: kPurple,
+                          foregroundColor: Colors.white,
+                          shape: const RoundedRectangleBorder(),
+                        ),
+                        onPressed: onPlayGame,
+                        icon: const Icon(Icons.sports_esports),
+                        label: const Text('Play Game'),
                       ),
-                      onPressed: onPlayGame,
-                      icon: const Icon(Icons.sports_esports),
-                      label: const Text('Play Game'),
-                    ),
-                    ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: kDark,
-                        foregroundColor: Colors.white,
-                        shape: const RoundedRectangleBorder(),
+                      ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: kDark,
+                          foregroundColor: Colors.white,
+                          shape: const RoundedRectangleBorder(),
+                        ),
+                        onPressed: onRetry,
+                        child: const Text('RETRY'),
                       ),
-                      onPressed: onRetry,
-                      child: const Text('RETRY'),
-                    ),
-                  ],
-                ),
-              ],
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -610,7 +655,14 @@ class _OfflineSaudiRunnerGameState extends State<OfflineSaudiRunnerGame> {
   static const double _gameW = 360;
   static const double _gameH = 260;
   static const double _groundY = 210;
-  static const List<String> _landmarksList = ['AlUla', 'Diriyah', 'Red Sea', 'Riyadh', 'Abha', 'Taif'];
+  static const List<String> _landmarksList = [
+    'AlUla',
+    'Diriyah',
+    'Red Sea',
+    'Riyadh',
+    'Abha',
+    'Taif',
+  ];
 
   final Random _rng = Random();
   Timer? _loop;
@@ -747,68 +799,87 @@ class _OfflineSaudiRunnerGameState extends State<OfflineSaudiRunnerGame> {
       height: double.infinity,
       padding: const EdgeInsets.all(16),
       child: Center(
-        child: Container(
-          constraints: const BoxConstraints(maxWidth: 420),
-          color: Colors.white,
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'Saudi Odyssey Runner',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: kPurple),
-                  ),
-                  IconButton(onPressed: widget.onExit, icon: const Icon(Icons.close)),
-                ],
-              ),
-              Text(
-                'Score: $totalScore   |   Best: $_bestScore   |   Places: ${_landmarkScore ~/ 25}',
-                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
-              ),
-              const SizedBox(height: 8),
-              GestureDetector(
-                onTap: _jump,
-                child: Container(
-                  width: _gameW,
-                  height: _gameH,
-                  decoration: BoxDecoration(border: Border.all(color: kDark)),
-                  child: CustomPaint(
-                    painter: _RunnerPainter(
-                      playerY: _playerY,
-                      ducking: _ducking && _onGround,
-                      landmarks: _landmarks,
-                      airports: _airports,
-                      gameOver: _gameOver,
-                      gameOverMsg: _gameOverMsg,
+        child: SingleChildScrollView(
+          child: Container(
+            constraints: const BoxConstraints(maxWidth: 480),
+            color: Colors.white,
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Saudi Odyssey Runner',
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: kPurple),
+                      ),
                     ),
-                  ),
+                    IconButton(onPressed: widget.onExit, icon: const Icon(Icons.close)),
+                  ],
                 ),
-              ),
-              const SizedBox(height: 10),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  ElevatedButton(
-                    style: ElevatedButton.styleFrom(backgroundColor: kPurple, foregroundColor: Colors.white),
-                    onPressed: _jump,
-                    child: Text(_gameOver ? 'Play Again' : 'JUMP'),
-                  ),
-                  GestureDetector(
-                    onTapDown: (_) => setState(() => _ducking = true),
-                    onTapUp: (_) => setState(() => _ducking = false),
-                    onTapCancel: () => setState(() => _ducking = false),
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(backgroundColor: kDark, foregroundColor: Colors.white),
-                      onPressed: () {},
-                      child: const Text('DUCK'),
+                Text(
+                  'Score: $totalScore   |   Best: $_bestScore   |   Places: ${_landmarkScore ~/ 25}',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
+                ),
+                const SizedBox(height: 8),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final boardW = constraints.maxWidth.clamp(220.0, 440.0);
+                    final boardH = boardW * (_gameH / _gameW);
+                    return GestureDetector(
+                      onTap: _jump,
+                      child: Container(
+                        width: boardW,
+                        height: boardH,
+                        decoration: BoxDecoration(border: Border.all(color: kDark)),
+                        child: CustomPaint(
+                          painter: _RunnerPainter(
+                            playerY: _playerY,
+                            ducking: _ducking && _onGround,
+                            landmarks: _landmarks,
+                            airports: _airports,
+                            gameOver: _gameOver,
+                            gameOverMsg: _gameOverMsg,
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: kPurple,
+                        foregroundColor: Colors.white,
+                      ),
+                      onPressed: _jump,
+                      child: Text(_gameOver ? 'Play Again' : 'JUMP'),
                     ),
-                  ),
-                ],
-              ),
-            ],
+                    GestureDetector(
+                      onTapDown: (_) => setState(() => _ducking = true),
+                      onTapUp: (_) => setState(() => _ducking = false),
+                      onTapCancel: () => setState(() => _ducking = false),
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: kDark,
+                          foregroundColor: Colors.white,
+                        ),
+                        onPressed: () {},
+                        child: const Text('DUCK'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -835,17 +906,25 @@ class _RunnerPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Rect.fromLTWH(0, 0, size.width, size.height), Paint()..color = const Color(0xFFF7F4EC));
+    final scaleX = size.width / _OfflineSaudiRunnerGameState._gameW;
+    final scaleY = size.height / _OfflineSaudiRunnerGameState._gameH;
+    canvas.save();
+    canvas.scale(scaleX, scaleY);
+
+    canvas.drawRect(const Rect.fromLTWH(0, 0, 360, 260), Paint()..color = const Color(0xFFF7F4EC));
     canvas.drawRect(
-      Rect.fromLTWH(0, 210, size.width, size.height - 210),
+      const Rect.fromLTWH(0, 210, 360, 50),
       Paint()..color = const Color(0xFFDAB981),
     );
-    canvas.drawLine(const Offset(0, 210), Offset(size.width, 210), Paint()..color = kDark..strokeWidth = 2);
+    canvas.drawLine(const Offset(0, 210), const Offset(360, 210), Paint()..color = kDark..strokeWidth = 2);
 
     for (final lm in landmarks) {
       canvas.drawCircle(Offset(lm.x, lm.y), 9, Paint()..color = const Color(0xFFD4A017));
       final tp = TextPainter(
-        text: TextSpan(text: lm.label, style: const TextStyle(color: kDark, fontSize: 9, fontWeight: FontWeight.bold)),
+        text: TextSpan(
+          text: lm.label,
+          style: const TextStyle(color: kDark, fontSize: 9, fontWeight: FontWeight.bold),
+        ),
         textDirection: TextDirection.ltr,
       )..layout();
       tp.paint(canvas, Offset(lm.x - tp.width / 2, lm.y - 20));
@@ -854,7 +933,10 @@ class _RunnerPainter extends CustomPainter {
     for (final ap in airports) {
       canvas.drawRect(Rect.fromLTWH(ap.x, ap.y, ap.w, ap.h), Paint()..color = const Color(0xFFB71C1C));
       final tp = TextPainter(
-        text: const TextSpan(text: 'AIRPORT', style: TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.bold)),
+        text: const TextSpan(
+          text: 'AIRPORT',
+          style: TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.bold),
+        ),
         textDirection: TextDirection.ltr,
       )..layout();
       tp.paint(canvas, Offset(ap.x + (ap.w - tp.width) / 2, ap.y + 4));
@@ -864,7 +946,7 @@ class _RunnerPainter extends CustomPainter {
     canvas.drawRect(Rect.fromLTWH(56, playerY - h, 24, h), Paint()..color = kPurple);
 
     if (gameOver) {
-      canvas.drawRect(Rect.fromLTWH(0, 0, size.width, size.height), Paint()..color = const Color(0xAA222222));
+      canvas.drawRect(const Rect.fromLTWH(0, 0, 360, 260), Paint()..color = const Color(0xAA222222));
       final tp = TextPainter(
         text: TextSpan(
           text: '$gameOverMsg\nTap JUMP to restart',
@@ -872,9 +954,11 @@ class _RunnerPainter extends CustomPainter {
         ),
         textAlign: TextAlign.center,
         textDirection: TextDirection.ltr,
-      )..layout(maxWidth: size.width - 24);
-      tp.paint(canvas, Offset((size.width - tp.width) / 2, (size.height - tp.height) / 2));
+      )..layout(maxWidth: 336);
+      tp.paint(canvas, Offset((360 - tp.width) / 2, (260 - tp.height) / 2));
     }
+
+    canvas.restore();
   }
 
   @override
@@ -954,85 +1038,93 @@ class _SaudiAiChatSheetState extends State<SaudiAiChatSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
-    return Container(
-      height: MediaQuery.of(context).size.height * 0.72 + bottomInset,
-      padding: EdgeInsets.only(bottom: bottomInset),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+    final media = MediaQuery.of(context);
+    final bottomInset = media.viewInsets.bottom;
+    final bubbleMaxW = min(460.0, media.size.width * 0.78);
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: media.size.height * 0.88,
       ),
-      child: Column(
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            color: kDark,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  'Saudi Odyssey AI Guide',
-                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
-                ),
-                IconButton(
-                  onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close, color: Colors.white),
-                ),
-              ],
+      child: Container(
+        height: media.size.height * 0.74 + bottomInset,
+        padding: EdgeInsets.only(bottom: bottomInset),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+        ),
+        child: Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              color: kDark,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Saudi Odyssey AI Guide',
+                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close, color: Colors.white),
+                  ),
+                ],
+              ),
             ),
-          ),
-          Expanded(
-            child: ListView.builder(
-              padding: const EdgeInsets.all(14),
-              itemCount: _messages.length,
-              itemBuilder: (_, idx) {
-                final m = _messages[idx];
-                return Align(
-                  alignment: m.isUser ? Alignment.centerRight : Alignment.centerLeft,
-                  child: Container(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    padding: const EdgeInsets.all(12),
-                    constraints: const BoxConstraints(maxWidth: 300),
-                    decoration: BoxDecoration(
-                      color: m.isUser ? kPurple : const Color(0xFFF7F4EC),
-                      border: Border.all(color: m.isUser ? kPurple : kDark),
+            Expanded(
+              child: ListView.builder(
+                padding: const EdgeInsets.all(14),
+                itemCount: _messages.length,
+                itemBuilder: (_, idx) {
+                  final m = _messages[idx];
+                  return Align(
+                    alignment: m.isUser ? Alignment.centerRight : Alignment.centerLeft,
+                    child: Container(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.all(12),
+                      constraints: BoxConstraints(maxWidth: bubbleMaxW),
+                      decoration: BoxDecoration(
+                        color: m.isUser ? kPurple : const Color(0xFFF7F4EC),
+                        border: Border.all(color: m.isUser ? kPurple : kDark),
+                      ),
+                      child: Text(
+                        m.text,
+                        style: TextStyle(color: m.isUser ? Colors.white : kDark, height: 1.45),
+                      ),
                     ),
-                    child: Text(
-                      m.text,
-                      style: TextStyle(color: m.isUser ? Colors.white : kDark, height: 1.45),
+                  );
+                },
+              ),
+            ),
+            if (_sending) const LinearProgressIndicator(color: kPurple),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: const BoxDecoration(border: Border(top: BorderSide(color: kDark))),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _input,
+                      decoration: const InputDecoration(
+                        hintText: 'Ask about Saudi Arabia...',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                      onSubmitted: _sendMessage,
                     ),
                   ),
-                );
-              },
-            ),
-          ),
-          if (_sending) const LinearProgressIndicator(color: kPurple),
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: const BoxDecoration(border: Border(top: BorderSide(color: kDark))),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _input,
-                    decoration: const InputDecoration(
-                      hintText: 'Ask about Saudi Arabia...',
-                      border: OutlineInputBorder(),
-                      isDense: true,
-                    ),
-                    onSubmitted: _sendMessage,
+                  const SizedBox(width: 8),
+                  IconButton(
+                    style: IconButton.styleFrom(backgroundColor: kPurple, foregroundColor: Colors.white),
+                    onPressed: () => _sendMessage(_input.text),
+                    icon: const Icon(Icons.send),
                   ),
-                ),
-                const SizedBox(width: 8),
-                IconButton(
-                  style: IconButton.styleFrom(backgroundColor: kPurple, foregroundColor: Colors.white),
-                  onPressed: () => _sendMessage(_input.text),
-                  icon: const Icon(Icons.send),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -1090,12 +1182,13 @@ class HomeTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final homePkgs = kAllPackages.take(3).toList();
+    final heroHeight = (MediaQuery.sizeOf(context).height * 0.46).clamp(280.0, 440.0);
 
     return ListView(
       padding: const EdgeInsets.only(bottom: 84),
       children: [
         SizedBox(
-          height: 360,
+          height: heroHeight,
           child: PageView.builder(
             itemCount: slides.length,
             itemBuilder: (_, idx) {
@@ -1108,28 +1201,31 @@ class HomeTab extends StatelessWidget {
                   Center(
                     child: SingleChildScrollView(
                       padding: const EdgeInsets.all(20),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            s.$2,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(color: Colors.white70, fontSize: 12, letterSpacing: 1),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            s.$3,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 22,
-                              fontWeight: FontWeight.bold,
-                              height: 1.2,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 720),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              s.$2,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(color: Colors.white70, fontSize: 12, letterSpacing: 1),
                             ),
-                          ),
-                          const SizedBox(height: 14),
-                          OdysseyBtn(label: 'Discover More', onPressed: onOpenPackages),
-                        ],
+                            const SizedBox(height: 8),
+                            Text(
+                              s.$3,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 24,
+                                fontWeight: FontWeight.bold,
+                                height: 1.2,
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            OdysseyBtn(label: 'Discover More', onPressed: onOpenPackages),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -1138,145 +1234,158 @@ class HomeTab extends StatelessWidget {
             },
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.all(16),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              const spacing = 12.0;
-              final tileWidth = (constraints.maxWidth - spacing) / 2;
-              return Column(
-                children: [
-                  const Text(
-                    'OUR SERVICES',
-                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: kDark),
-                  ),
-                  const SizedBox(height: 14),
-                  Wrap(
-                    spacing: spacing,
-                    runSpacing: spacing,
-                    children: services
-                        .map(
-                          (item) => Container(
-                            width: tileWidth,
-                            constraints: const BoxConstraints(minHeight: 132),
-                            color: kPurple,
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                KsaImg(file: item.$1, height: 46, fit: BoxFit.contain),
-                                const SizedBox(height: 8),
-                                Text(
-                                  item.$2,
-                                  textAlign: TextAlign.center,
-                                  softWrap: true,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 13,
-                                  ),
+        _centeredSection(
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                const spacing = 12.0;
+                final cols = constraints.maxWidth >= 900
+                    ? 4
+                    : (constraints.maxWidth >= 600 ? 3 : 2);
+                final tileWidth = (constraints.maxWidth - spacing * (cols - 1)) / cols;
+                return Column(
+                  children: [
+                    const Text(
+                      'OUR SERVICES',
+                      style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: kDark),
+                    ),
+                    const SizedBox(height: 14),
+                    Wrap(
+                      spacing: spacing,
+                      runSpacing: spacing,
+                      children: services
+                          .map(
+                            (item) => SizedBox(
+                              width: tileWidth,
+                              child: Container(
+                                constraints: const BoxConstraints(minHeight: 132),
+                                color: kPurple,
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    KsaImg(file: item.$1, height: 46, fit: BoxFit.contain),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      item.$2,
+                                      textAlign: TextAlign.center,
+                                      softWrap: true,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              ],
+                              ),
                             ),
-                          ),
-                        )
-                        .toList(),
-                  ),
-                ],
-              );
-            },
+                          )
+                          .toList(),
+                    ),
+                  ],
+                );
+              },
+            ),
           ),
         ),
         Container(
           color: kLightBg,
           padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const KsaImg(file: 'Home-About-Us.jpg', height: 190, width: double.infinity),
-              const SizedBox(height: 14),
-              const Text(
-                'About Us',
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: kDark),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'We are a leading travel company from Saudi Arabia, dedicated to providing exceptional experiences for our clients. With years of experience in the industry, we strive to make every Saudi journey memorable and enjoyable. Let us take you on a journey of discovery and adventure through the rich culture and stunning landscapes of our beautiful kingdom.',
-                style: TextStyle(color: kMutedText, height: 1.55),
-              ),
-              const SizedBox(height: 12),
-              OdysseyBtn(label: 'Read More', onPressed: onOpenAbout),
-            ],
+          child: _centeredSection(
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const KsaImg(file: 'Home-About-Us.jpg', height: 220, width: double.infinity),
+                const SizedBox(height: 14),
+                const Text(
+                  'About Us',
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: kDark),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'We are a leading travel company from Saudi Arabia, dedicated to providing exceptional experiences for our clients. With years of experience in the industry, we strive to make every Saudi journey memorable and enjoyable. Let us take you on a journey of discovery and adventure through the rich culture and stunning landscapes of our beautiful kingdom.',
+                  style: TextStyle(color: kMutedText, height: 1.55),
+                ),
+                const SizedBox(height: 12),
+                OdysseyBtn(label: 'Read More', onPressed: onOpenAbout),
+              ],
+            ),
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            children: [
-              const Text(
-                'OUR PACKAGES',
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: kDark),
-              ),
-              const SizedBox(height: 14),
-              ...homePkgs.map(
-                (p) => Container(
-                  margin: const EdgeInsets.only(bottom: 16),
-                  decoration: BoxDecoration(
-                    border: Border.all(color: kDark),
-                    color: Colors.white,
-                  ),
-                  child: Column(
-                    children: [
-                      KsaImg(file: p.imageFile, height: 190, width: double.infinity),
-                      Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: Column(
-                          children: [
-                            Text(
-                              p.title,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              p.description,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(color: kMutedText, height: 1.5),
-                            ),
-                            const SizedBox(height: 12),
-                            OdysseyBtn(
-                              label: 'Book Now',
-                              onPressed: () => onOpenBook(p.bookingLocation),
-                            ),
-                          ],
+        _centeredSection(
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              children: [
+                const Text(
+                  'OUR PACKAGES',
+                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: kDark),
+                ),
+                const SizedBox(height: 14),
+                ...homePkgs.map(
+                  (p) => Container(
+                    margin: const EdgeInsets.only(bottom: 16),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: kDark),
+                      color: Colors.white,
+                    ),
+                    child: Column(
+                      children: [
+                        KsaImg(file: p.imageFile, height: 210, width: double.infinity),
+                        Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Column(
+                            children: [
+                              Text(
+                                p.title,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                p.description,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(color: kMutedText, height: 1.5),
+                              ),
+                              const SizedBox(height: 12),
+                              OdysseyBtn(
+                                label: 'Book Now',
+                                onPressed: () => onOpenBook(p.bookingLocation),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              OdysseyBtn(label: 'Load More', onPressed: onOpenPackages),
-            ],
+                OdysseyBtn(label: 'Load More', onPressed: onOpenPackages),
+              ],
+            ),
           ),
         ),
         Container(
           color: kLightBg,
           padding: const EdgeInsets.all(20),
-          child: Column(
-            children: [
-              const Text(
-                'UPTO 80% OFF',
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: kDark),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                "The first 81 travelers to book with us can enjoy up to 80% off their selected package. Don't miss out on this incredible opportunity to save big on your next adventure!",
-                textAlign: TextAlign.center,
-                style: TextStyle(color: kMutedText, height: 1.55),
-              ),
-              const SizedBox(height: 12),
-              OdysseyBtn(label: 'Book Now', onPressed: () => onOpenBook(null)),
-            ],
+          child: _centeredSection(
+            Column(
+              children: [
+                const Text(
+                  'UPTO 80% OFF',
+                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: kDark),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  "The first 81 travelers to book with us can enjoy up to 80% off their selected package. Don't miss out on this incredible opportunity to save big on your next adventure!",
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: kMutedText, height: 1.55),
+                ),
+                const SizedBox(height: 12),
+                OdysseyBtn(label: 'Book Now', onPressed: () => onOpenBook(null)),
+              ],
+            ),
           ),
         ),
         SiteFooterBlock(
@@ -1297,49 +1406,55 @@ class PackagesTab extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 84),
       children: [
-        const Text(
-          'TOP DESTINATIONS',
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: kDark),
-        ),
-        const SizedBox(height: 14),
-        ...kAllPackages.map(
-          (p) => Container(
-            margin: const EdgeInsets.only(bottom: 16),
-            decoration: BoxDecoration(border: Border.all(color: kDark), color: Colors.white),
-            child: Column(
-              children: [
-                KsaImg(file: p.imageFile, height: 190, width: double.infinity),
-                Padding(
-                  padding: const EdgeInsets.all(14),
+        _centeredSection(
+          Column(
+            children: [
+              const Text(
+                'TOP DESTINATIONS',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: kDark),
+              ),
+              const SizedBox(height: 14),
+              ...kAllPackages.map(
+                (p) => Container(
+                  margin: const EdgeInsets.only(bottom: 16),
+                  decoration: BoxDecoration(border: Border.all(color: kDark), color: Colors.white),
                   child: Column(
                     children: [
-                      Text(
-                        p.title,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        p.description,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(color: kMutedText, height: 1.5),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        p.price,
-                        style: const TextStyle(color: Colors.blue, fontWeight: FontWeight.bold),
-                      ),
-                      const SizedBox(height: 10),
-                      OdysseyBtn(
-                        label: 'Book Now',
-                        onPressed: () => onSelectPackage(p.bookingLocation),
+                      KsaImg(file: p.imageFile, height: 210, width: double.infinity),
+                      Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          children: [
+                            Text(
+                              p.title,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              p.description,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(color: kMutedText, height: 1.5),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              p.price,
+                              style: const TextStyle(color: Colors.blue, fontWeight: FontWeight.bold),
+                            ),
+                            const SizedBox(height: 10),
+                            OdysseyBtn(
+                              label: 'Book Now',
+                              onPressed: () => onSelectPackage(p.bookingLocation),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ],
@@ -1370,8 +1485,8 @@ class _BookTabState extends State<BookTab> {
   final _phone = TextEditingController();
   final _address = TextEditingController();
   final _guests = TextEditingController(text: '1');
-  final _arrivals = TextEditingController(text: '2026-12-20');
-  final _leaving = TextEditingController(text: '2026-12-25');
+  final _arrivals = TextEditingController(text: '2026-12-26');
+  final _leaving = TextEditingController(text: '2026-12-31');
 
   String? _location;
   String? _airline;
@@ -1410,6 +1525,23 @@ class _BookTabState extends State<BookTab> {
     _arrivals.dispose();
     _leaving.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickDate(TextEditingController controller, {DateTime? minDate}) async {
+    final now = DateTime.now();
+    final initial = DateTime.tryParse(controller.text) ?? now;
+    final firstDate = minDate ?? DateTime(now.year, now.month, now.day);
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial.isBefore(firstDate) ? firstDate : initial,
+      firstDate: firstDate,
+      lastDate: DateTime(now.year + 3, 12, 31),
+    );
+    if (picked != null && mounted) {
+      final mm = picked.month.toString().padLeft(2, '0');
+      final dd = picked.day.toString().padLeft(2, '0');
+      setState(() => controller.text = '${picked.year}-$mm-$dd');
+    }
   }
 
   Future<void> _submit() async {
@@ -1483,166 +1615,183 @@ class _BookTabState extends State<BookTab> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 84),
         children: [
-          const Text(
-            'BOOK YOUR TRIP TO SAUDI ARABIA NOW!',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: kDark),
-          ),
-          const SizedBox(height: 14),
-          Container(
-            color: kLightBg,
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          _centeredSection(
+            maxWidth: 720,
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                TextFormField(
-                  controller: _name,
-                  decoration: const InputDecoration(
-                    labelText: 'Name *',
-                    fillColor: Colors.white,
-                    filled: true,
-                    border: OutlineInputBorder(),
-                  ),
-                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                const Text(
+                  'BOOK YOUR TRIP TO SAUDI ARABIA NOW!',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: kDark),
                 ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _email,
-                  decoration: const InputDecoration(
-                    labelText: 'Email *',
-                    fillColor: Colors.white,
-                    filled: true,
-                    border: OutlineInputBorder(),
-                  ),
-                  validator: (v) => (v == null || !v.contains('@')) ? 'Valid email required' : null,
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _phone,
-                  decoration: const InputDecoration(
-                    labelText: 'Phone # *',
-                    fillColor: Colors.white,
-                    filled: true,
-                    border: OutlineInputBorder(),
-                  ),
-                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _address,
-                  decoration: const InputDecoration(
-                    labelText: 'Your address *',
-                    fillColor: Colors.white,
-                    filled: true,
-                    border: OutlineInputBorder(),
-                  ),
-                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
-                ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  isExpanded: true,
-                  initialValue: kDestinations.contains(_location) ? _location : null,
-                  decoration: const InputDecoration(
-                    labelText: 'Where do you want to go in Saudi Arabia? *',
-                    fillColor: Colors.white,
-                    filled: true,
-                    border: OutlineInputBorder(),
-                  ),
-                  items: kDestinations
-                      .map((d) => DropdownMenuItem(value: d, child: Text(d, overflow: TextOverflow.ellipsis)))
-                      .toList(),
-                  onChanged: (val) => setState(() => _location = val),
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _guests,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Number of guests *',
-                    fillColor: Colors.white,
-                    filled: true,
-                    border: OutlineInputBorder(),
-                  ),
-                  validator: (v) => (v == null || (int.tryParse(v) ?? 0) < 1) ? 'At least 1 guest' : null,
-                ),
-                const SizedBox(height: 12),
-                const Text('Preferred airline *', style: TextStyle(fontWeight: FontWeight.w600)),
-                const SizedBox(height: 6),
-                ...airlines.map(
-                  (a) {
-                    final selected = _airline == a.$1;
-                    return InkWell(
-                      onTap: () {
-                        setState(() {
-                          _airline = a.$1;
-                          _departureAirport = null;
-                        });
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 6),
-                        child: Row(
-                          children: [
-                            Icon(
-                              selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-                              color: selected ? kPurple : kMutedText,
-                              size: 20,
-                            ),
-                            const SizedBox(width: 8),
-                            KsaImg(file: a.$3, width: 32, height: 24, fit: BoxFit.contain),
-                            const SizedBox(width: 8),
-                            Expanded(child: Text(a.$2, softWrap: true)),
-                          ],
+                const SizedBox(height: 14),
+                Container(
+                  color: kLightBg,
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      TextFormField(
+                        controller: _name,
+                        decoration: const InputDecoration(
+                          labelText: 'Name *',
+                          fillColor: Colors.white,
+                          filled: true,
+                          border: OutlineInputBorder(),
                         ),
+                        validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
                       ),
-                    );
-                  },
-                ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  isExpanded: true,
-                  initialValue: availableAirports.contains(_departureAirport) ? _departureAirport : null,
-                  decoration: InputDecoration(
-                    labelText: _airline == null ? 'Select an airline first' : 'Departure airport *',
-                    fillColor: Colors.white,
-                    filled: true,
-                    border: const OutlineInputBorder(),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _email,
+                        decoration: const InputDecoration(
+                          labelText: 'Email *',
+                          fillColor: Colors.white,
+                          filled: true,
+                          border: OutlineInputBorder(),
+                        ),
+                        validator: (v) => (v == null || !v.contains('@')) ? 'Valid email required' : null,
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _phone,
+                        decoration: const InputDecoration(
+                          labelText: 'Phone # *',
+                          fillColor: Colors.white,
+                          filled: true,
+                          border: OutlineInputBorder(),
+                        ),
+                        validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _address,
+                        decoration: const InputDecoration(
+                          labelText: 'Your address *',
+                          fillColor: Colors.white,
+                          filled: true,
+                          border: OutlineInputBorder(),
+                        ),
+                        validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                      ),
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<String>(
+                        isExpanded: true,
+                        initialValue: kDestinations.contains(_location) ? _location : null,
+                        decoration: const InputDecoration(
+                          labelText: 'Where do you want to go in Saudi Arabia? *',
+                          fillColor: Colors.white,
+                          filled: true,
+                          border: OutlineInputBorder(),
+                        ),
+                        items: kDestinations
+                            .map((d) => DropdownMenuItem(value: d, child: Text(d, overflow: TextOverflow.ellipsis)))
+                            .toList(),
+                        onChanged: (val) => setState(() => _location = val),
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _guests,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: 'Number of guests *',
+                          fillColor: Colors.white,
+                          filled: true,
+                          border: OutlineInputBorder(),
+                        ),
+                        validator: (v) => (v == null || (int.tryParse(v) ?? 0) < 1) ? 'At least 1 guest' : null,
+                      ),
+                      const SizedBox(height: 12),
+                      const Text('Preferred airline *', style: TextStyle(fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 6),
+                      ...airlines.map(
+                        (a) {
+                          final selected = _airline == a.$1;
+                          return InkWell(
+                            onTap: () {
+                              setState(() {
+                                _airline = a.$1;
+                                _departureAirport = null;
+                              });
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 6),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+                                    color: selected ? kPurple : kMutedText,
+                                    size: 20,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  KsaImg(file: a.$3, width: 32, height: 24, fit: BoxFit.contain),
+                                  const SizedBox(width: 8),
+                                  Expanded(child: Text(a.$2, softWrap: true)),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<String>(
+                        isExpanded: true,
+                        initialValue: availableAirports.contains(_departureAirport) ? _departureAirport : null,
+                        decoration: InputDecoration(
+                          labelText: _airline == null ? 'Select an airline first' : 'Departure airport *',
+                          fillColor: Colors.white,
+                          filled: true,
+                          border: const OutlineInputBorder(),
+                        ),
+                        items: availableAirports
+                            .map((ap) => DropdownMenuItem(value: ap, child: Text(ap, overflow: TextOverflow.ellipsis)))
+                            .toList(),
+                        onChanged: _airline == null ? null : (val) => setState(() => _departureAirport = val),
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _arrivals,
+                        readOnly: true,
+                        onTap: () => _pickDate(_arrivals),
+                        decoration: const InputDecoration(
+                          labelText: 'Arrivals (YYYY-MM-DD) *',
+                          fillColor: Colors.white,
+                          filled: true,
+                          border: OutlineInputBorder(),
+                          suffixIcon: Icon(Icons.calendar_today),
+                        ),
+                        validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _leaving,
+                        readOnly: true,
+                        onTap: () => _pickDate(
+                          _leaving,
+                          minDate: DateTime.tryParse(_arrivals.text),
+                        ),
+                        decoration: const InputDecoration(
+                          labelText: 'Leaving (YYYY-MM-DD) *',
+                          fillColor: Colors.white,
+                          filled: true,
+                          border: OutlineInputBorder(),
+                          suffixIcon: Icon(Icons.calendar_today),
+                        ),
+                        validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                      ),
+                      const SizedBox(height: 16),
+                      OdysseyBtn(
+                        label: _submitting ? 'Submitting...' : 'Submit',
+                        onPressed: _submitting ? () {} : _submit,
+                      ),
+                      if (_resultMessage != null) ...[
+                        const SizedBox(height: 12),
+                        Text(_resultMessage!, style: const TextStyle(fontWeight: FontWeight.w600)),
+                      ],
+                    ],
                   ),
-                  items: availableAirports
-                      .map((ap) => DropdownMenuItem(value: ap, child: Text(ap, overflow: TextOverflow.ellipsis)))
-                      .toList(),
-                  onChanged: _airline == null ? null : (val) => setState(() => _departureAirport = val),
                 ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _arrivals,
-                  decoration: const InputDecoration(
-                    labelText: 'Arrivals (YYYY-MM-DD) *',
-                    fillColor: Colors.white,
-                    filled: true,
-                    border: OutlineInputBorder(),
-                  ),
-                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _leaving,
-                  decoration: const InputDecoration(
-                    labelText: 'Leaving (YYYY-MM-DD) *',
-                    fillColor: Colors.white,
-                    filled: true,
-                    border: OutlineInputBorder(),
-                  ),
-                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
-                ),
-                const SizedBox(height: 16),
-                OdysseyBtn(
-                  label: _submitting ? 'Submitting...' : 'Submit',
-                  onPressed: _submitting ? () {} : _submit,
-                ),
-                if (_resultMessage != null) ...[
-                  const SizedBox(height: 12),
-                  Text(_resultMessage!, style: const TextStyle(fontWeight: FontWeight.w600)),
-                ],
               ],
             ),
           ),
@@ -1729,65 +1878,73 @@ class _AskQuestionsTabState extends State<AskQuestionsTab> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 84),
         children: [
-          const Text(
-            'ASK QUESTIONS',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: kDark),
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'Have questions about our KSA tour packages, Riyadh & AlUla itineraries, or bookings? Feel free to reach out to us!',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: kMutedText),
-          ),
-          const SizedBox(height: 14),
-          Container(
-            color: kLightBg,
-            padding: const EdgeInsets.all(14),
-            child: Column(
+          _centeredSection(
+            maxWidth: 720,
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                TextFormField(
-                  controller: _name,
-                  decoration: const InputDecoration(
-                    labelText: 'Your Name *',
-                    fillColor: Colors.white,
-                    filled: true,
-                    border: OutlineInputBorder(),
-                  ),
-                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                const Text(
+                  'ASK QUESTIONS',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: kDark),
                 ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _email,
-                  decoration: const InputDecoration(
-                    labelText: 'Your Email *',
-                    fillColor: Colors.white,
-                    filled: true,
-                    border: OutlineInputBorder(),
-                  ),
-                  validator: (v) => (v == null || !v.contains('@')) ? 'Valid email required' : null,
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _question,
-                  maxLines: 4,
-                  decoration: const InputDecoration(
-                    labelText: 'Your Question *',
-                    fillColor: Colors.white,
-                    filled: true,
-                    border: OutlineInputBorder(),
-                  ),
-                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                const SizedBox(height: 8),
+                const Text(
+                  'Have questions about our KSA tour packages, Riyadh & AlUla itineraries, or bookings? Feel free to reach out to us!',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: kMutedText),
                 ),
                 const SizedBox(height: 14),
-                OdysseyBtn(
-                  label: _sending ? 'Submitting...' : 'Submit',
-                  onPressed: _sending ? () {} : _send,
+                Container(
+                  color: kLightBg,
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    children: [
+                      TextFormField(
+                        controller: _name,
+                        decoration: const InputDecoration(
+                          labelText: 'Your Name *',
+                          fillColor: Colors.white,
+                          filled: true,
+                          border: OutlineInputBorder(),
+                        ),
+                        validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _email,
+                        decoration: const InputDecoration(
+                          labelText: 'Your Email *',
+                          fillColor: Colors.white,
+                          filled: true,
+                          border: OutlineInputBorder(),
+                        ),
+                        validator: (v) => (v == null || !v.contains('@')) ? 'Valid email required' : null,
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _question,
+                        maxLines: 4,
+                        decoration: const InputDecoration(
+                          labelText: 'Your Question *',
+                          fillColor: Colors.white,
+                          filled: true,
+                          border: OutlineInputBorder(),
+                        ),
+                        validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                      ),
+                      const SizedBox(height: 14),
+                      OdysseyBtn(
+                        label: _sending ? 'Submitting...' : 'Submit',
+                        onPressed: _sending ? () {} : _send,
+                      ),
+                      if (_status != null) ...[
+                        const SizedBox(height: 12),
+                        Text(_status!, style: const TextStyle(fontWeight: FontWeight.w600)),
+                      ],
+                    ],
+                  ),
                 ),
-                if (_status != null) ...[
-                  const SizedBox(height: 12),
-                  Text(_status!, style: const TextStyle(fontWeight: FontWeight.w600)),
-                ],
               ],
             ),
           ),
@@ -2033,188 +2190,197 @@ class _AboutTabState extends State<AboutTab> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 84),
       children: [
-        const KsaImg(file: 'Home-About-Us.jpg', height: 190, width: double.infinity),
-        const SizedBox(height: 14),
-        const Text(
-          'WHY should you choose US?',
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: kDark),
-        ),
-        const SizedBox(height: 8),
-        const Text(
-          'Explore the best of Saudi Arabia with tailored itineraries crafted by local experts. We handle every detail, from seamless visas and flights to handpicked stays across Riyadh, AlUla, and the Red Sea. Enjoy authentic cultural experiences and hidden gems that go far beyond standard tourist routes.',
-          textAlign: TextAlign.center,
-          style: TextStyle(color: kMutedText, height: 1.55),
-        ),
-        const SizedBox(height: 14),
-        const Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          alignment: WrapAlignment.center,
-          children: [
-            _HighlightTile(icon: Icons.map, label: 'Top Saudi Destinations'),
-            _HighlightTile(icon: Icons.attach_money, label: 'Affordable Prices'),
-            _HighlightTile(icon: Icons.headset_mic, label: '24/7 Guide Services'),
-          ],
-        ),
-        const SizedBox(height: 20),
-        const Text(
-          "CLIENTS' REVIEWS ABOUT US",
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: kDark),
-        ),
-        const SizedBox(height: 12),
-        ..._reviews.map(
-          (r) => Card(
-            margin: const EdgeInsets.only(bottom: 12),
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
+        _centeredSection(
+          Column(
+            children: [
+              const KsaImg(file: 'Home-About-Us.jpg', height: 220, width: double.infinity),
+              const SizedBox(height: 14),
+              const Text(
+                'WHY should you choose US?',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: kDark),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Explore the best of Saudi Arabia with tailored itineraries crafted by local experts. We handle every detail, from seamless visas and flights to handpicked stays across Riyadh, AlUla, and the Red Sea. Enjoy authentic cultural experiences and hidden gems that go far beyond standard tourist routes.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: kMutedText, height: 1.55),
+              ),
+              const SizedBox(height: 14),
+              const Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                alignment: WrapAlignment.center,
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: List.generate(
-                      r.stars,
-                      (_) => const Icon(Icons.star, color: Colors.amber, size: 18),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(r.text, textAlign: TextAlign.center, style: const TextStyle(color: kMutedText)),
-                  const SizedBox(height: 10),
-                  Text(r.name, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold)),
-                  const Text('Traveller', style: TextStyle(color: kPurple, fontSize: 12)),
-                  const SizedBox(height: 8),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(28),
-                    child: _buildReviewAvatar(r),
-                  ),
+                  _HighlightTile(icon: Icons.map, label: 'Top Saudi Destinations'),
+                  _HighlightTile(icon: Icons.attach_money, label: 'Affordable Prices'),
+                  _HighlightTile(icon: Icons.headset_mic, label: '24/7 Guide Services'),
                 ],
               ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 14),
-        Container(
-          color: kLightBg,
-          padding: const EdgeInsets.all(14),
-          child: Form(
-            key: _revFormKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Text(
-                  'Leave Your Review',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: kDark),
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _revName,
-                  decoration: const InputDecoration(
-                    labelText: 'Your Name *',
-                    fillColor: Colors.white,
-                    filled: true,
-                    border: OutlineInputBorder(),
-                  ),
-                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
-                ),
-                const SizedBox(height: 10),
-                TextFormField(
-                  controller: _revPhotoPath,
-                  decoration: const InputDecoration(
-                    labelText: 'Profile photo file path (optional, uses default_avatar.png)',
-                    fillColor: Colors.white,
-                    filled: true,
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          foregroundColor: kDark,
-                          side: const BorderSide(color: kDark),
-                          shape: const RoundedRectangleBorder(),
+              const SizedBox(height: 20),
+              const Text(
+                "CLIENTS' REVIEWS ABOUT US",
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: kDark),
+              ),
+              const SizedBox(height: 12),
+              ..._reviews.map(
+                (r) => Card(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: List.generate(
+                            r.stars,
+                            (_) => const Icon(Icons.star, color: Colors.amber, size: 18),
+                          ),
                         ),
-                        onPressed: () => _pickPhoto(ImageSource.camera),
-                        icon: const Icon(Icons.camera_alt, color: kPurple, size: 18),
-                        label: const Text('Take Photo', overflow: TextOverflow.ellipsis),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          foregroundColor: kDark,
-                          side: const BorderSide(color: kDark),
-                          shape: const RoundedRectangleBorder(),
+                        const SizedBox(height: 6),
+                        Text(r.text, textAlign: TextAlign.center, style: const TextStyle(color: kMutedText)),
+                        const SizedBox(height: 10),
+                        Text(r.name, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold)),
+                        const Text('Traveller', style: TextStyle(color: kPurple, fontSize: 12)),
+                        const SizedBox(height: 8),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(28),
+                          child: _buildReviewAvatar(r),
                         ),
-                        onPressed: () => _pickPhoto(ImageSource.gallery),
-                        icon: const Icon(Icons.photo_library, color: kPurple, size: 18),
-                        label: const Text('Select from Photos', overflow: TextOverflow.ellipsis),
-                      ),
-                    ),
-                  ],
-                ),
-                if (_pickedPhotoBytes != null) ...[
-                  const SizedBox(height: 10),
-                  Center(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(36),
-                      child: Image.memory(
-                        _pickedPhotoBytes!,
-                        width: 72,
-                        height: 72,
-                        fit: BoxFit.cover,
-                      ),
+                      ],
                     ),
                   ),
-                ],
-                const SizedBox(height: 10),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: List.generate(5, (index) {
-                    final val = index + 1;
-                    return IconButton(
-                      onPressed: () => setState(() => _selectedStars = val),
-                      icon: Icon(
-                        val <= _selectedStars ? Icons.star : Icons.star_border,
-                        color: Colors.amber,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Container(
+                color: kLightBg,
+                padding: const EdgeInsets.all(14),
+                child: Form(
+                  key: _revFormKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text(
+                        'Leave Your Review',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: kDark),
                       ),
-                    );
-                  }),
-                ),
-                const SizedBox(height: 8),
-                TextFormField(
-                  controller: _revText,
-                  maxLines: 3,
-                  decoration: const InputDecoration(
-                    labelText: 'Your Review *',
-                    fillColor: Colors.white,
-                    filled: true,
-                    border: OutlineInputBorder(),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _revName,
+                        decoration: const InputDecoration(
+                          labelText: 'Your Name *',
+                          fillColor: Colors.white,
+                          filled: true,
+                          border: OutlineInputBorder(),
+                        ),
+                        validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                      ),
+                      const SizedBox(height: 10),
+                      TextFormField(
+                        controller: _revPhotoPath,
+                        decoration: const InputDecoration(
+                          labelText: 'Profile photo file path (optional, uses default_avatar.png)',
+                          fillColor: Colors.white,
+                          filled: true,
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          SizedBox(
+                            width: 180,
+                            child: OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                backgroundColor: Colors.white,
+                                foregroundColor: kDark,
+                                side: const BorderSide(color: kDark),
+                                shape: const RoundedRectangleBorder(),
+                              ),
+                              onPressed: () => _pickPhoto(ImageSource.camera),
+                              icon: const Icon(Icons.camera_alt, color: kPurple, size: 18),
+                              label: const Text('Take Photo', overflow: TextOverflow.ellipsis),
+                            ),
+                          ),
+                          SizedBox(
+                            width: 210,
+                            child: OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                backgroundColor: Colors.white,
+                                foregroundColor: kDark,
+                                side: const BorderSide(color: kDark),
+                                shape: const RoundedRectangleBorder(),
+                              ),
+                              onPressed: () => _pickPhoto(ImageSource.gallery),
+                              icon: const Icon(Icons.photo_library, color: kPurple, size: 18),
+                              label: const Text('Select from Photos', overflow: TextOverflow.ellipsis),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (_pickedPhotoBytes != null) ...[
+                        const SizedBox(height: 10),
+                        Center(
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(36),
+                            child: Image.memory(
+                              _pickedPhotoBytes!,
+                              width: 72,
+                              height: 72,
+                              fit: BoxFit.cover,
+                            ),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 10),
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        children: List.generate(5, (index) {
+                          final val = index + 1;
+                          return IconButton(
+                            onPressed: () => setState(() => _selectedStars = val),
+                            icon: Icon(
+                              val <= _selectedStars ? Icons.star : Icons.star_border,
+                              color: Colors.amber,
+                            ),
+                          );
+                        }),
+                      ),
+                      const SizedBox(height: 8),
+                      TextFormField(
+                        controller: _revText,
+                        maxLines: 3,
+                        decoration: const InputDecoration(
+                          labelText: 'Your Review *',
+                          fillColor: Colors.white,
+                          filled: true,
+                          border: OutlineInputBorder(),
+                        ),
+                        validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                      ),
+                      const SizedBox(height: 12),
+                      OdysseyBtn(
+                        label: _submittingReview ? 'Submitting...' : 'Submit Review',
+                        onPressed: _submittingReview ? () {} : _submitReview,
+                      ),
+                      if (_reviewBanner != null) ...[
+                        const SizedBox(height: 10),
+                        Text(
+                          _reviewBanner!,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: Colors.green, fontWeight: FontWeight.bold),
+                        ),
+                      ],
+                    ],
                   ),
-                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
                 ),
-                const SizedBox(height: 12),
-                OdysseyBtn(
-                  label: _submittingReview ? 'Submitting...' : 'Submit Review',
-                  onPressed: _submittingReview ? () {} : _submitReview,
-                ),
-                if (_reviewBanner != null) ...[
-                  const SizedBox(height: 10),
-                  Text(
-                    _reviewBanner!,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.green, fontWeight: FontWeight.bold),
-                  ),
-                ],
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ],
@@ -2229,16 +2395,22 @@ class _HighlightTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 145,
-      color: kLightBg,
-      padding: const EdgeInsets.all(10),
-      child: Column(
-        children: [
-          Icon(icon, color: kPurple, size: 26),
-          const SizedBox(height: 6),
-          Text(label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: kMutedText)),
-        ],
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minWidth: 135, maxWidth: 220),
+      child: Container(
+        color: kLightBg,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Column(
+          children: [
+            Icon(icon, color: kPurple, size: 26),
+            const SizedBox(height: 6),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 12, color: kMutedText),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -2259,38 +2431,40 @@ class SiteFooterBlock extends StatelessWidget {
     return Container(
       color: kDark,
       padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('CONTACT INFO', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18)),
-          const SizedBox(height: 8),
-          const Text('+966-12-114-1916', style: TextStyle(color: Colors.white70)),
-          const Text('+966-11-400-0000', style: TextStyle(color: Colors.white70)),
-          const Text('abanssaudiodyssey@gmail.com', style: TextStyle(color: Colors.white70)),
-          const Text('2596 العريجاء, An Nasim Al Gharbi, Riyadh 14231', style: TextStyle(color: Colors.white70)),
-          const Divider(color: Colors.white24, height: 24),
-          Wrap(
-            spacing: 8,
-            children: [
-              TextButton(
-                onPressed: onOpenAsk,
-                child: const Text('Ask questions', style: TextStyle(color: Colors.white70)),
-              ),
-              TextButton(
-                onPressed: onOpenAbout,
-                child: const Text('About Us', style: TextStyle(color: Colors.white70)),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          const Center(
-            child: Text(
-              'created by Aban Adam Syed Gavasker Hyder | all rights reserved!',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.white, fontSize: 12),
+      child: _centeredSection(
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('CONTACT INFO', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18)),
+            const SizedBox(height: 8),
+            const Text('+966-12-114-1916', style: TextStyle(color: Colors.white70)),
+            const Text('+966-11-400-0000', style: TextStyle(color: Colors.white70)),
+            const Text('abanssaudiodyssey@gmail.com', style: TextStyle(color: Colors.white70)),
+            const Text('2596 العريجاء, An Nasim Al Gharbi, Riyadh 14231', style: TextStyle(color: Colors.white70)),
+            const Divider(color: Colors.white24, height: 24),
+            Wrap(
+              spacing: 8,
+              children: [
+                TextButton(
+                  onPressed: onOpenAsk,
+                  child: const Text('Ask questions', style: TextStyle(color: Colors.white70)),
+                ),
+                TextButton(
+                  onPressed: onOpenAbout,
+                  child: const Text('About Us', style: TextStyle(color: Colors.white70)),
+                ),
+              ],
             ),
-          ),
-        ],
+            const SizedBox(height: 8),
+            const Center(
+              child: Text(
+                'created by Aban Adam Syed Gavasker Hyder | all rights reserved!',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.white, fontSize: 12),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
