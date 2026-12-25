@@ -19,7 +19,7 @@ jobs:
       - run: flutter pub get
       - name: Generate launcher icons
         run: dart run flutter_launcher_icons
-      - run: flutter build apk --release
+      - run: flutter build apk --release -v
       - run: mv build/app/outputs/flutter-apk/app-release.apk AbanSaudiOdyssey-android.apk
       - uses: softprops/action-gh-release@v2
         with:
@@ -34,7 +34,7 @@ jobs:
           channel: stable
       - run: flutter pub get
       - name: Generate launcher icons
-        run: dart run flutter_launcher_icons
+        run: dart run flutter_launcher_icons -v
       - run: flutter build windows --release
       - shell: pwsh
         run: Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath AbanSaudiOdyssey-windows.zip
@@ -51,7 +51,7 @@ jobs:
           channel: stable
       - run: flutter pub get
       - name: Generate launcher icons
-        run: dart run flutter_launcher_icons
+        run: dart run flutter_launcher_icons -v
       - run: flutter build macos --release
       - run: |
           cd build/macos/Build/Products/Release
@@ -72,7 +72,7 @@ jobs:
           channel: stable
       - run: flutter pub get
       - name: Generate launcher icons
-        run: dart run flutter_launcher_icons
+        run: dart run flutter_launcher_icons -v
       - run: flutter build linux --release
       - run: |
           cd build/linux/x64/release/bundle
