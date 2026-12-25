@@ -23,8 +23,9 @@ dev_dependencies:
 
 flutter_launcher_icons:
   android: true
-  ios: true
-  web: false
+  ios: false
+  web:
+    generate: false
   image_path: "assets/images/app_logo.png"
   adaptive_icon_background: "#8D44AD"
   adaptive_icon_foreground: "assets/images/app_logo.png"
