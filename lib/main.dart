@@ -536,10 +536,6 @@ class _OdysseyMainShellState extends State<OdysseyMainShell> {
               onDestinationSelected: (i) => setState(() => _tab = i),
               destinations: const [
                 NavigationDestination(icon: Icon(Icons.home), label: 'Home'),
-                NavigationDestination(icon: Icon(Icons.info_outline), label: Text('About')),
-                NavigationDestination(icon: Icon(Icons.card_travel), label: Text('Package')),
-                NavigationDestination(icon: Icon(Icons.luggage), label: Text('Book')),
-                NavigationDestination(icon: Icon(Icons.help_outline), label: Text('Ask')),
                 NavigationDestination(icon: Icon(Icons.info_outline), label: 'About'),
                 NavigationDestination(icon: Icon(Icons.card_travel), label: 'Package'),
                 NavigationDestination(icon: Icon(Icons.luggage), label: 'Book'),
